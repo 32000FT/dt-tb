@@ -1,30 +1,59 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>dttb</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <title>高配版小恐龙</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="chat-container">
-        <div class="messages" id="messages"></div>
-        <div id="loading" class="loading" style="display: none;">加载中...</div>
-        <div class="input-container">
-            <input id="chat-input" type="text" placeholder="输入消息..." />
-            <button onclick="sendMessage()">发送</button>
-            <div class="dropdown">
-                <button onclick="toggleDropdown(event)">更多</button>
-                <div class="dropdown-content" id="dropdownMenu">
-                    <div class="dropdown-item" onclick="toggleTheme()">
-                        <span>浅色/深色</span>
-                    </div>
+    <div class="page">
+        <header class="hero">
+            <div>
+                <p class="eyebrow">Chromatic Dino DX</p>
+                <h1>高配版谷歌小恐龙</h1>
+                <p class="lede">更流畅的动作、更丰富的障碍与能力，带来全新高能冲刺体验。</p>
+                <div class="badges">
+                    <span>60 FPS</span><span>昼夜循环</span><span>多重技能</span>
                 </div>
             </div>
-        </div>
-    </div>
+            <div class="stats">
+                <div class="stat"><p class="label">分数</p><p id="score">0</p></div>
+                <div class="stat"><p class="label">最高</p><p id="hiScore">0</p></div>
+                <div class="stat"><p class="label">速度</p><p id="speed">0</p></div>
+            </div>
+        </header>
 
+        <main class="game-shell">
+            <div class="game-surface">
+                <canvas id="gameCanvas" width="960" height="360" aria-label="高配版小恐龙游戏画布"></canvas>
+                <div class="overlay" id="overlay">
+                    <div class="overlay-card">
+                        <h2>按空格/↑ 开始</h2>
+                        <p>避开尖刺和飞鸟，收集能量核心获得护盾或减速。</p>
+                        <div class="controls">
+                            <div><span>🦖</span><span>空格 / ↑ 跳跃</span></div>
+                            <div><span>↘️</span><span>↓ 蹲伏</span></div>
+                            <div><span>⏸️</span><span>P 暂停</span></div>
+                        </div>
+                        <button id="startBtn">立即冲刺</button>
+                    </div>
+                </div>
+                <div class="toast" id="toast"></div>
+            </div>
+
+            <aside class="info">
+                <h3>进阶玩法</h3>
+                <ul>
+                    <li>速度随时间线性递增，场景层级实现多重视差。</li>
+                    <li>飞鸟高度随机，需要跳跃或蹲伏灵活应对。</li>
+                    <li>拾取蓝色能量核心获得 <strong>护盾</strong>，绿色核心触发 <strong>子弹时间</strong>。</li>
+                    <li>成绩自动记录至本地最高分。</li>
+                </ul>
+            </aside>
+        </main>
+    </div>
     <script src="script.js"></script>
 </body>
 </html>
