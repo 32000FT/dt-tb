@@ -1,28 +1,63 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>dttb</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <title>Session 招募及报名</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="chat-container">
-        <div class="messages" id="messages"></div>
-        <div id="loading" class="loading" style="display: none;">加载中...</div>
-        <div class="input-container">
-            <input id="chat-input" type="text" placeholder="输入消息..." />
-            <button onclick="sendMessage()">发送</button>
-            <div class="dropdown">
-                <button onclick="toggleDropdown(event)">更多</button>
-                <div class="dropdown-content" id="dropdownMenu">
-                    <div class="dropdown-item" onclick="toggleTheme()">
-                        <span>浅色/深色</span>
-                    </div>
-                </div>
+    <div class="page">
+        <header class="page-header">
+            <div>
+                <p class="subtitle">Session 招募及报名</p>
+                <h1>快速发布通告 · 报名参与 · 开始后讨论与反馈</h1>
             </div>
-        </div>
+            <div class="header-note">
+                <p>招募者需提前 30 分钟发布通告，报名者可以在主页选择是否参与。</p>
+            </div>
+        </header>
+
+        <main class="content-grid">
+            <section class="panel">
+                <h2>1. 招募者</h2>
+                <form id="session-form">
+                    <div class="field-row">
+                        <label for="airport">使用机场</label>
+                        <input id="airport" type="text" placeholder="例如：ZSPD" required>
+                    </div>
+                    <div class="field-row">
+                        <label for="recruiter">招募者名称</label>
+                        <input id="recruiter" type="text" placeholder="你的名字" required>
+                    </div>
+                    <div class="field-row">
+                        <label for="start-time">开始时间</label>
+                        <input id="start-time" type="datetime-local" required>
+                    </div>
+                    <div class="field-row">
+                        <label for="runway">使用跑道</label>
+                        <input id="runway" type="text" placeholder="例如：34L" required>
+                    </div>
+                    <div class="slots-block">
+                        <div class="slots-header">
+                            <h3>参与者需求</h3>
+                            <button id="add-slot" type="button" class="secondary-button">添加参与者需求</button>
+                        </div>
+                        <p class="hint">填写每位参与者需要使用的机场与进近方式。</p>
+                        <div id="slots" class="slots"></div>
+                    </div>
+                    <p id="form-error" class="form-error"></p>
+                    <button type="submit" class="primary-button">发布 session 通告</button>
+                </form>
+            </section>
+
+            <section class="panel">
+                <h2>2. 参与者</h2>
+                <p class="hint">查看招募通告，选择合适名额参与。若临时有变，可使用 remove me 取消。</p>
+                <div id="session-list" class="session-list"></div>
+            </section>
+        </main>
     </div>
 
     <script src="script.js"></script>
