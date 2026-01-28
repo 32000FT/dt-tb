@@ -1,187 +1,317 @@
-// 格式化消息文本
-function formatMessage(text) {
-    if (!text) return '';
-    
-    // 处理标题和换行
-    let lines = text.split('\n');
-    let formattedLines = lines.map(line => {
-        // 处理标题（**文本**）
-        line = line.replace(/\*\*(.*?)\*\*/g, '<span class="bold-text">$1</span>');
-        return line;
+const sessions = [];
+
+const sessionForm = document.getElementById('session-form');
+const slotsContainer = document.getElementById('slots');
+const addSlotButton = document.getElementById('add-slot');
+const sessionList = document.getElementById('session-list');
+const formError = document.getElementById('form-error');
+
+const APPROACH_OPTIONS = ['ILS', 'GPS', 'VIS', 'RV'];
+
+const createSlotFields = (index) => {
+    const slotWrapper = document.createElement('div');
+    slotWrapper.className = 'slot-fields';
+    slotWrapper.dataset.index = index;
+
+    slotWrapper.innerHTML = `
+        <div class="field-row">
+            <label>参与者${index + 1}机场</label>
+            <input type="text" name="slot-airport-${index}" placeholder="例如：ZBAA" required>
+        </div>
+        <div class="field-row">
+            <label>参与者${index + 1}进近方式</label>
+            <select name="slot-approach-${index}" required>
+                ${APPROACH_OPTIONS.map(option => `<option value="${option}">${option}</option>`).join('')}
+            </select>
+        </div>
+        <button type="button" class="text-button remove-slot">移除该参与者需求</button>
+    `;
+
+    slotWrapper.querySelector('.remove-slot').addEventListener('click', () => {
+        slotWrapper.remove();
+        updateSlotLabels();
     });
-    
-    // 将 ### 替换为换行，并确保每个部分都是一个段落
-    let processedText = formattedLines.join('\n');
-    let sections = processedText
-        .split('###')
-        .filter(section => section.trim())
-        .map(section => {
-            // 移除多余的换行和空格
-            let lines = section.split('\n').filter(line => line.trim());
-            
-            if (lines.length === 0) return '';
-            
-            // 处理每个部分
-            let result = '';
-            let currentIndex = 0;
-            
-            while (currentIndex < lines.length) {
-                let line = lines[currentIndex].trim();
-                
-                // 如果是数字开头（如 "1.")
-                if (/^\d+\./.test(line)) {
-                    result += `<p class="section-title">${line}</p>`;
-                }
-                // 如果是小标题（以破折号开头）
-                else if (line.startsWith('-')) {
-                    result += `<p class="subsection"><span class="bold-text">${line.replace(/^-/, '').trim()}</span></p>`;
-                }
-                // 如果是正文（包含冒号的行）
-                else if (line.includes(':')) {
-                    let [subtitle, content] = line.split(':').map(part => part.trim());
-                    result += `<p><span class="subtitle">${subtitle}</span>: ${content}</p>`;
-                }
-                // 普通文本
-                else {
-                    result += `<p>${line}</p>`;
-                }
-                currentIndex++;
-            }
-            return result;
-        });
-    
-    return sections.join('');
-}
 
-// 显示消息
-function displayMessage(role, message) {
-    const messagesContainer = document.getElementById('messages');
-    const messageElement = document.createElement('div');
-    messageElement.className = `message ${role}`;
-    
-    const avatar = document.createElement('img');
-    avatar.src = role === 'user' ? 'user-avatar.png' : 'bot-avatar.png';
-    avatar.alt = role === 'user' ? 'User' : 'Bot';
+    return slotWrapper;
+};
 
-    const messageContent = document.createElement('div');
-    messageContent.className = 'message-content';
-    
-    // 用户消息直接显示，机器人消息需要格式化
-    messageContent.innerHTML = role === 'user' ? message : formatMessage(message);
+const updateSlotLabels = () => {
+    [...slotsContainer.querySelectorAll('.slot-fields')].forEach((slot, idx) => {
+        const labels = slot.querySelectorAll('label');
+        if (labels[0]) labels[0].textContent = `参与者${idx + 1}机场`;
+        if (labels[1]) labels[1].textContent = `参与者${idx + 1}进近方式`;
+    });
+};
 
-    messageElement.appendChild(avatar);
-    messageElement.appendChild(messageContent);
-    messagesContainer.appendChild(messageElement);
-    
-    // 平滑滚动到底部
-    messageElement.scrollIntoView({ behavior: 'smooth' });
-}
+const addSlot = () => {
+    const slotIndex = slotsContainer.children.length;
+    slotsContainer.appendChild(createSlotFields(slotIndex));
+};
 
-function sendMessage() {
-    const inputElement = document.getElementById('chat-input');
-    const message = inputElement.value;
-    if (!message.trim()) return;
+const formatDateTime = (date) => {
+    if (!date) return '';
+    const options = {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+    };
+    return new Intl.DateTimeFormat('zh-CN', options).format(date);
+};
 
-    displayMessage('user', message);
-    inputElement.value = '';
+const getStatus = (session) => {
+    const now = new Date();
+    if (now >= session.startTime) return '进行中';
+    return '待开始';
+};
 
-    // 显示加载动画
-    const loadingElement = document.getElementById('loading');
-    if (loadingElement) {
-        loadingElement.style.display = 'block';
+const renderSessions = () => {
+    sessionList.innerHTML = '';
+    if (!sessions.length) {
+        sessionList.innerHTML = '<p class="empty-state">暂时没有 session 通告，请招募者先发布。</p>';
+        return;
     }
 
-    const apiKey = 'sk-07f5d1b6d6d34993b2eb055e540b8bda';
-    const endpoint = 'https://api.deepseek.com/chat/completions';
+    sessions
+        .sort((a, b) => a.startTime - b.startTime)
+        .forEach(session => {
+            const card = document.createElement('div');
+            card.className = 'session-card';
+            card.dataset.id = session.id;
 
-    const payload = {
-        model: "deepseek-chat",
-        messages: [
-            { role: "system", content: "You are a helpful assistant" },
-            { role: "user", content: message }
-        ],
-        stream: false
+            const openSlots = session.slots.filter(slot => !slot.participant);
+            const status = getStatus(session);
+
+            const assignmentsHtml = session.slots.map((slot, index) => {
+                const participant = slot.participant
+                    ? `<span class="participant-name">已报名：${slot.participant}</span>
+                       <button type="button" class="text-button remove-participant" data-slot="${slot.id}">remove me</button>`
+                    : '<span class="participant-empty">空缺</span>';
+                return `
+                    <li>
+                        <strong>参与者${index + 1}</strong> · ${slot.airport} · ${slot.approach}
+                        ${participant}
+                    </li>
+                `;
+            }).join('');
+
+            const joinOptions = openSlots.map(slot => (
+                `<option value="${slot.id}">${slot.airport} · ${slot.approach}</option>`
+            )).join('');
+
+            const threadVisible = status === '进行中';
+            const messagesHtml = session.messages.map(msg => (
+                `<div class="thread-message"><span>${msg.name}</span><p>${msg.text}</p></div>`
+            )).join('');
+
+            const feedbackHtml = session.feedback.map(entry => (
+                `<div class="feedback-item"><span>${entry.name}</span><p>${entry.text}</p></div>`
+            )).join('');
+
+            card.innerHTML = `
+                <div class="session-header">
+                    <div>
+                        <h3>${session.airport}</h3>
+                        <p>招募者：${session.recruiter}</p>
+                    </div>
+                    <span class="status-badge ${status === '进行中' ? 'live' : ''}">${status}</span>
+                </div>
+                <div class="session-info">
+                    <div>
+                        <span>开始时间</span>
+                        <p>${formatDateTime(session.startTime)}</p>
+                    </div>
+                    <div>
+                        <span>使用跑道</span>
+                        <p>${session.runway}</p>
+                    </div>
+                    <div>
+                        <span>使用机场</span>
+                        <p>${session.airport}</p>
+                    </div>
+                </div>
+                <div class="assignment-list">
+                    <h4>参与者需求</h4>
+                    <ul>${assignmentsHtml}</ul>
+                </div>
+                <div class="join-panel ${openSlots.length ? '' : 'disabled'}">
+                    <h4>我要报名</h4>
+                    <div class="join-fields">
+                        <input type="text" class="join-name" placeholder="你的名字">
+                        <select class="join-slot">
+                            ${joinOptions || '<option value="">暂无空位</option>'}
+                        </select>
+                        <button type="button" class="primary-button join-button" ${openSlots.length ? '' : 'disabled'}>参与报名</button>
+                    </div>
+                    <p class="hint">若需取消，请点击对应条目的 remove me。</p>
+                </div>
+                <div class="thread ${threadVisible ? '' : 'hidden'}">
+                    <h4>Session 帖子（开始后开放）</h4>
+                    <div class="thread-assignments">
+                        <p><strong>当前参与：</strong>${session.recruiter}（招募者）${session.slots.filter(slot => slot.participant).map(slot => `、${slot.participant}`).join('')}</p>
+                    </div>
+                    <div class="thread-messages">
+                        ${messagesHtml || '<p class="empty-thread">暂无消息。</p>'}
+                    </div>
+                    <div class="thread-input">
+                        <input type="text" class="thread-name" placeholder="你的名字">
+                        <input type="text" class="thread-text" placeholder="简短交流或发布安排">
+                        <button type="button" class="primary-button thread-send">发送</button>
+                    </div>
+                    <div class="thread-feedback">
+                        <h5>Session 结束反馈</h5>
+                        <textarea class="feedback-text" rows="3" placeholder="简短反馈或建议"></textarea>
+                        <button type="button" class="secondary-button feedback-send">提交 feedback</button>
+                        <div class="feedback-list">
+                            ${feedbackHtml || '<p class="empty-thread">暂无反馈。</p>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            sessionList.appendChild(card);
+        });
+};
+
+const addSession = (session) => {
+    sessions.push(session);
+    renderSessions();
+};
+
+const resetForm = () => {
+    sessionForm.reset();
+    slotsContainer.innerHTML = '';
+    addSlot();
+    formError.textContent = '';
+};
+
+const showFormError = (message) => {
+    formError.textContent = message;
+};
+
+sessionForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    formError.textContent = '';
+
+    const airport = sessionForm.querySelector('#airport').value.trim();
+    const recruiter = sessionForm.querySelector('#recruiter').value.trim();
+    const startTimeValue = sessionForm.querySelector('#start-time').value;
+    const runway = sessionForm.querySelector('#runway').value.trim();
+    const slotNodes = [...slotsContainer.querySelectorAll('.slot-fields')];
+
+    if (!airport || !recruiter || !startTimeValue || !runway) {
+        showFormError('请完整填写招募信息。');
+        return;
+    }
+
+    const startTime = new Date(startTimeValue);
+    const minStartTime = new Date(Date.now() + 30 * 60 * 1000);
+    if (startTime < minStartTime) {
+        showFormError('Session 需要提前至少 30 分钟发布。');
+        return;
+    }
+
+    if (!slotNodes.length) {
+        showFormError('请至少添加 1 位参与者需求。');
+        return;
+    }
+
+    const slots = slotNodes.map((slotNode, index) => {
+        const airportValue = slotNode.querySelector(`input[name="slot-airport-${index}"]`).value.trim();
+        const approachValue = slotNode.querySelector(`select[name="slot-approach-${index}"]`).value;
+        return {
+            id: `${Date.now()}-${index}`,
+            airport: airportValue,
+            approach: approachValue,
+            participant: null,
+        };
+    });
+
+    const session = {
+        id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        airport,
+        recruiter,
+        startTime,
+        runway,
+        slots,
+        messages: [],
+        feedback: [],
     };
 
-    fetch(endpoint, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`
-        },
-        body: JSON.stringify(payload)
-    })
-    .then(response => response.json())
-    .then(data => {
-        // 隐藏加载动画
-        if (loadingElement) {
-            loadingElement.style.display = 'none';
+    addSession(session);
+    resetForm();
+});
+
+addSlotButton.addEventListener('click', addSlot);
+
+sessionList.addEventListener('click', (event) => {
+    const target = event.target;
+    const card = target.closest('.session-card');
+    if (!card) return;
+    const session = sessions.find(item => item.id === card.dataset.id);
+    if (!session) return;
+
+    if (target.classList.contains('join-button')) {
+        const nameInput = card.querySelector('.join-name');
+        const slotSelect = card.querySelector('.join-slot');
+        const name = nameInput.value.trim();
+        const slotId = slotSelect.value;
+
+        if (!name) {
+            alert('请输入你的名字。');
+            return;
         }
-
-        if (data.choices && data.choices.length > 0) {
-            displayMessage('bot', data.choices[0].message.content);
-        } else {
-            displayMessage('bot', '出错了，请稍后再试。');
+        const slot = session.slots.find(item => item.id === slotId);
+        if (!slot || slot.participant) {
+            alert('该名额已被占用。');
+            return;
         }
-    })
-    .catch(error => {
-        // 隐藏加载动画
-        if (loadingElement) {
-            loadingElement.style.display = 'none';
+        slot.participant = name;
+        nameInput.value = '';
+        renderSessions();
+    }
+
+    if (target.classList.contains('remove-participant')) {
+        const slotId = target.dataset.slot;
+        const slot = session.slots.find(item => item.id === slotId);
+        if (slot) {
+            slot.participant = null;
+            renderSessions();
         }
+    }
 
-        displayMessage('bot', '出错了，请稍后再试。');
-        console.error('Error:', error);
-    });
-}
+    if (target.classList.contains('thread-send')) {
+        const nameInput = card.querySelector('.thread-name');
+        const textInput = card.querySelector('.thread-text');
+        const name = nameInput.value.trim();
+        const text = textInput.value.trim();
+        if (!name || !text) {
+            alert('请填写名字与消息内容。');
+            return;
+        }
+        session.messages.push({ name, text });
+        nameInput.value = '';
+        textInput.value = '';
+        renderSessions();
+    }
 
-// 添加主题切换功能
-function toggleTheme() {
-    document.body.classList.toggle('dark-mode');
-    const chatContainer = document.querySelector('.chat-container');
-    const messages = document.querySelector('.messages');
-    
-    // 同时切换容器的深色模式
-    chatContainer.classList.toggle('dark-mode');
-    messages.classList.toggle('dark-mode');
-    
-    // 保存主题设置
-    const isDarkMode = document.body.classList.contains('dark-mode');
-    localStorage.setItem('darkMode', isDarkMode);
-}
-
-// 页面加载时检查主题设置
-document.addEventListener('DOMContentLoaded', () => {
-    const isDarkMode = localStorage.getItem('darkMode') === 'true';
-    if (isDarkMode) {
-        document.body.classList.add('dark-mode');
-        document.querySelector('.chat-container').classList.add('dark-mode');
-        document.querySelector('.messages').classList.add('dark-mode');
+    if (target.classList.contains('feedback-send')) {
+        const nameInput = card.querySelector('.thread-name');
+        const feedbackInput = card.querySelector('.feedback-text');
+        const name = nameInput.value.trim();
+        const text = feedbackInput.value.trim();
+        if (!name || !text) {
+            alert('请填写名字与反馈内容。');
+            return;
+        }
+        session.feedback.push({ name, text });
+        feedbackInput.value = '';
+        renderSessions();
     }
 });
 
-// 添加下拉菜单功能
-function toggleDropdown(event) {
-    event.preventDefault();
-    document.getElementById('dropdownMenu').classList.toggle('show');
-}
+addSlot();
+renderSessions();
 
-// 点击其他地方关闭下拉菜单
-window.onclick = function(event) {
-    if (!event.target.matches('.dropdown button')) {
-        const dropdowns = document.getElementsByClassName('dropdown-content');
-        for (const dropdown of dropdowns) {
-            if (dropdown.classList.contains('show')) {
-                dropdown.classList.remove('show');
-            }
-        }
-    }
-}
-
-// 添加回车发送功能
-document.getElementById('chat-input').addEventListener('keypress', function(event) {
-    if (event.key === 'Enter' && !event.shiftKey) {
-        event.preventDefault();
-        sendMessage();
-    }
-});
+setInterval(renderSessions, 30000);
